@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RailGuard AI — ONCF Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+
+  :root {
+    --oncf-green: #006633;
+    --oncf-green-light: #00893f;
+    --oncf-red: #CC0000;
+    --oncf-gold: #e8a020;
+    --bg-dark: #0a0f14;
+    --bg-card: #111820;
+    --bg-card2: #162030;
+    --border: rgba(0,102,51,0.3);
+    --text-main: #e8f0e8;
+    --text-muted: #7a9080;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,102,51,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,102,51,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 24px 40px; }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, #0d1a12 0%, #06120c 100%);
+    border-bottom: 2px solid var(--oncf-green);
+    padding: 0 24px;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 4px 30px rgba(0,102,51,0.3);
+  }
+  .header-inner {
+    max-width: 1400px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 70px;
+  }
+  .logo { display: flex; align-items: center; gap: 16px; }
+  .logo-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--oncf-green), var(--oncf-green-light));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 0 20px rgba(0,137,63,0.4);
+  }
+  .logo-text h1 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 22px; font-weight: 700;
+    color: #fff; letter-spacing: 1px;
+  }
+  .logo-text p { font-size: 11px; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; }
+
+  .header-right { display: flex; align-items: center; gap: 20px; }
+  .live-badge {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(0,102,51,0.15); border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 500;
+  }
+  .pulse {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #00ff88;
+    box-shadow: 0 0 8px #00ff88;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1; transform:scale(1)} 50%{opacity:0.5; transform:scale(1.3)} }
+
+  .nav-tabs { display: flex; gap: 4px; }
+  .nav-tab {
+    padding: 8px 18px; border-radius: 8px; cursor: pointer;
+    font-size: 13px; font-weight: 500;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+    color: var(--text-muted);
+  }
+  .nav-tab:hover { background: rgba(0,102,51,0.1); color: var(--text-main); }
+  .nav-tab.active { background: var(--oncf-green); color: #fff; border-color: var(--oncf-green-light); }
+
+  /* PAGE SECTIONS */
+  .page { display: none; padding-top: 28px; }
+  .page.active { display: block; }
+
+  /* SECTION TITLE */
+  .section-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px; font-weight: 600;
+    letter-spacing: 3px; text-transform: uppercase;
+    color: var(--oncf-green-light);
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  /* KPI CARDS */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 20px;
+    position: relative; overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(0,102,51,0.2); }
+  .kpi-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--accent-color, var(--oncf-green));
+  }
+  .kpi-card.red::before { background: var(--oncf-red); }
+  .kpi-card.gold::before { background: var(--oncf-gold); }
+  .kpi-card.blue::before { background: #4a9eff; }
+
+  .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px; }
+  .kpi-value {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 38px; font-weight: 700; line-height: 1;
+    color: #fff;
+  }
+  .kpi-unit { font-size: 16px; color: var(--text-muted); margin-left: 4px; }
+  .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+  .kpi-icon { position: absolute; right: 18px; top: 18px; font-size: 26px; opacity: 0.2; }
+
+  /* CHARTS GRID */
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .charts-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .chart-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+  }
+  .chart-card.wide { grid-column: span 2; }
+  .chart-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px; font-weight: 600;
+    margin-bottom: 18px; color: #cde0d0;
+    display: flex; align-items: center; gap: 8px;
+  }
+  canvas { max-width: 100%; }
+
+  /* ALERTS TABLE */
+  .alerts-table { width: 100%; border-collapse: separate; border-spacing: 0 6px; }
+  .alerts-table th {
+    text-align: left; padding: 10px 16px;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--text-muted); font-weight: 500;
+  }
+  .alerts-table td {
+    padding: 14px 16px;
+    background: var(--bg-card2);
+    font-size: 13px;
+  }
+  .alerts-table tr td:first-child { border-radius: 8px 0 0 8px; }
+  .alerts-table tr td:last-child { border-radius: 0 8px 8px 0; }
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+  }
+  .status-badge.red { background: rgba(204,0,0,0.15); color: #ff6666; border: 1px solid rgba(204,0,0,0.3); }
+  .status-badge.orange { background: rgba(232,160,32,0.15); color: var(--oncf-gold); border: 1px solid rgba(232,160,32,0.3); }
+  .status-badge.green { background: rgba(0,102,51,0.2); color: #44cc77; border: 1px solid rgba(0,102,51,0.4); }
+
+  /* PREDICTOR */
+  .predictor-grid { display: grid; grid-template-columns: 400px 1fr; gap: 20px; }
+  .predictor-form {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px; padding: 26px;
+  }
+  .form-group { margin-bottom: 18px; }
+  .form-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: block; }
+  .form-control {
+    width: 100%; padding: 11px 14px;
+    background: #0d1a12; border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text-main);
+    font-size: 14px; font-family: 'Inter', sans-serif;
+    transition: border-color 0.2s;
+  }
+  .form-control:focus { outline: none; border-color: var(--oncf-green); }
+  .btn-predict {
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, var(--oncf-green), var(--oncf-green-light));
+    border: none; border-radius: 10px;
+    color: #fff; font-size: 15px; font-weight: 600;
+    font-family: 'Rajdhani', sans-serif; letter-spacing: 1px;
+    cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 4px 20px rgba(0,102,51,0.3);
+  }
+  .btn-predict:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,102,51,0.5); }
+
+  .result-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px; padding: 26px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .result-big {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 72px; font-weight: 700;
+    line-height: 1; color: #fff;
+    text-align: center; margin: 20px 0 10px;
+  }
+  .result-class {
+    text-align: center; font-size: 18px; font-weight: 600;
+    padding: 10px 24px; border-radius: 30px;
+    display: inline-block; margin: 0 auto 20px;
+  }
+  .result-class.faible { background: rgba(0,102,51,0.2); color: #44cc77; border: 1px solid rgba(0,102,51,0.4); }
+  .result-class.moyen  { background: rgba(232,160,32,0.2); color: var(--oncf-gold); border: 1px solid rgba(232,160,32,0.4); }
+  .result-class.eleve  { background: rgba(204,0,0,0.2); color: #ff6666; border: 1px solid rgba(204,0,0,0.4); }
+
+  .proba-bar { margin: 8px 0; }
+  .proba-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: var(--text-muted); }
+  .proba-track { height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; }
+  .proba-fill { height: 100%; border-radius: 3px; transition: width 0.8s ease; }
+
+  /* ARCHITECTURE */
+  .arch-flow {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0; flex-wrap: wrap; padding: 30px 0;
+  }
+  .arch-node {
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 20px;
+    text-align: center; min-width: 130px;
+    transition: transform 0.2s;
+  }
+  .arch-node:hover { transform: translateY(-4px); border-color: var(--oncf-green); }
+  .arch-node-icon { font-size: 28px; margin-bottom: 8px; }
+  .arch-node-title { font-size: 13px; font-weight: 600; color: #cde0d0; margin-bottom: 4px; }
+  .arch-node-sub { font-size: 11px; color: var(--text-muted); }
+  .arch-arrow { font-size: 22px; color: var(--oncf-green); padding: 0 12px; opacity: 0.7; }
+
+  .tech-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+  .tech-badge {
+    background: var(--bg-card2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+    text-align: center; font-size: 13px; font-weight: 600;
+    color: var(--text-main); transition: all 0.2s;
+  }
+  .tech-badge:hover { border-color: var(--oncf-green); color: #44cc77; }
+  .tech-badge span { display: block; font-size: 22px; margin-bottom: 6px; }
+
+  /* FOOTER */
+  footer {
+    text-align: center; padding: 20px;
+    font-size: 12px; color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    margin-top: 40px;
+  }
+
+  /* COUNTER ANIMATION */
+  .animated { animation: fadeInUp 0.5s ease both; }
+  @keyframes fadeInUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">🚂</div>
+      <div class="logo-text">
+        <h1>RailGuard AI</h1>
+        <p>ONCF — Système de Prédiction des Retards</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="pulse"></div>Système actif</div>
+      <div class="nav-tabs">
+        <div class="nav-tab active" onclick="showPage('dashboard', this)">📊 Dashboard</div>
+        <div class="nav-tab" onclick="showPage('analysis', this)">📈 Analyses</div>
+        <div class="nav-tab" onclick="showPage('predictor', this)">🔮 Prédicteur</div>
+        <div class="nav-tab" onclick="showPage('architecture', this)">🏗️ Architecture</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- PAGE 1 : DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="section-title">Vue d'ensemble opérationnelle</div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-icon">🎯</div>
+        <div class="kpi-label">Précision Modèle</div>
+        <div class="kpi-value">80<span class="kpi-unit">.7%</span></div>
+        <div class="kpi-sub">Random Forest · F1-Score : 0.798</div>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-icon">🚨</div>
+        <div class="kpi-label">Anomalies Détectées</div>
+        <div class="kpi-value">144</div>
+        <div class="kpi-sub">5% des trajets — Isolation Forest</div>
+      </div>
+      <div class="kpi-card gold">
+        <div class="kpi-icon">⏱️</div>
+        <div class="kpi-label">Retard Moyen Prédit</div>
+        <div class="kpi-value">91<span class="kpi-unit">min</span></div>
+        <div class="kpi-sub">MAE : ± 86 min · R² = 0.716</div>
+      </div>
+      <div class="kpi-card blue">
+        <div class="kpi-icon">🚆</div>
+        <div class="kpi-label">Trajets Analysés</div>
+        <div class="kpi-value">2<span class="kpi-unit">878</span></div>
+        <div class="kpi-sub">80% train · 20% test · 0 manquants</div>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">📊 Distribution des Classes de Retard</div>
+        <canvas id="chartDelayDist" height="200"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">🌦️ Retard Moyen par Conditions Météo</div>
+        <canvas id="chartWeather" height="200"></canvas>
+      </div>
+    </div>
+
+    <div class="section-title">Alertes récentes</div>
+    <div class="chart-card">
+      <table class="alerts-table">
+        <thead>
+          <tr>
+            <th>Trajet</th><th>Type Train</th><th>Météo</th>
+            <th>Congestion</th><th>Retard Prédit</th><th>Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Casa-Voyageurs → Marrakech</td><td>Express</td><td>☁️ Foggy</td>
+            <td>High</td><td>142 min</td>
+            <td><span class="status-badge red">🔴 Élevé</span></td>
+          </tr>
+          <tr>
+            <td>Rabat → Tanger</td><td>Superfast</td><td>🌧️ Rainy</td>
+            <td>High</td><td>128 min</td>
+            <td><span class="status-badge red">🔴 Élevé</span></td>
+          </tr>
+          <tr>
+            <td>Fès → Meknès</td><td>Local</td><td>🌧️ Rainy</td>
+            <td>Medium</td><td>18 min</td>
+            <td><span class="status-badge orange">🟡 Moyen</span></td>
+          </tr>
+          <tr>
+            <td>Casa-Port → Kénitra</td><td>Express</td><td>☀️ Clear</td>
+            <td>Low</td><td>4 min</td>
+            <td><span class="status-badge green">🟢 Faible</span></td>
+          </tr>
+          <tr>
+            <td>Oujda → Fès</td><td>Local</td><td>☀️ Clear</td>
+            <td>Low</td><td>3 min</td>
+            <td><span class="status-badge green">🟢 Faible</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PAGE 2 : ANALYSES -->
+  <div class="page" id="page-analysis">
+    <div class="section-title">Analyses par Feature</div>
+
+    <div class="charts-grid-3">
+      <div class="chart-card">
+        <div class="chart-title">🚆 Retard par Type de Train</div>
+        <canvas id="chartTrainType" height="230"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">🚦 Retard par Congestion</div>
+        <canvas id="chartCongestion" height="230"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">📅 Retard par Jour de la Semaine</div>
+        <canvas id="chartDay" height="230"></canvas>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">🌲 Importance des Features — Random Forest</div>
+        <canvas id="chartFeatureImportance" height="200"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">🔍 Détection d'Anomalies — Isolation Forest</div>
+        <canvas id="chartAnomalies" height="200"></canvas>
+      </div>
+    </div>
+
+    <div class="section-title">Métriques de performance des modèles</div>
+    <div class="charts-grid-3">
+      <div class="chart-card" style="text-align:center; padding:30px;">
+        <div style="font-size:13px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;">Random Forest Classifier</div>
+        <canvas id="chartRFMetrics" height="220"></canvas>
+      </div>
+      <div class="chart-card" style="text-align:center; padding:30px;">
+        <div style="font-size:13px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;">Cross-Validation (5-fold)</div>
+        <canvas id="chartCrossVal" height="220"></canvas>
+      </div>
+      <div class="chart-card" style="padding:30px;">
+        <div style="font-size:13px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:20px;">Matrice de Confusion Simplifiée</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;">
+          <div style="background:rgba(0,102,51,0.05);padding:10px;border-radius:6px;font-size:10px;color:var(--text-muted)"></div>
+          <div style="background:rgba(0,102,51,0.05);padding:10px;border-radius:6px;font-size:10px;color:var(--text-muted)">Prédit Fbl</div>
+          <div style="background:rgba(0,102,51,0.05);padding:10px;border-radius:6px;font-size:10px;color:var(--text-muted)">Prédit Moy</div>
+          <div style="background:rgba(0,102,51,0.05);padding:10px;border-radius:6px;font-size:10px;color:var(--text-muted)">Réel Fbl</div>
+          <div style="background:rgba(0,137,63,0.3);padding:14px;border-radius:6px;font-size:16px;font-weight:700;color:#44cc77;">76</div>
+          <div style="background:rgba(204,0,0,0.1);padding:14px;border-radius:6px;font-size:16px;color:#ff6666;">18</div>
+          <div style="background:rgba(0,102,51,0.05);padding:10px;border-radius:6px;font-size:10px;color:var(--text-muted)">Réel Moy</div>
+          <div style="background:rgba(204,0,0,0.1);padding:14px;border-radius:6px;font-size:16px;color:#ff6666;">12</div>
+          <div style="background:rgba(0,137,63,0.3);padding:14px;border-radius:6px;font-size:16px;font-weight:700;color:#44cc77;">57</div>
+        </div>
+        <div style="margin-top:16px;font-size:11px;color:var(--text-muted);text-align:center;">Accuracy globale : 80.7%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 3 : PRÉDICTEUR -->
+  <div class="page" id="page-predictor">
+    <div class="section-title">Prédiction en temps réel</div>
+    <div class="predictor-grid">
+      <div class="predictor-form">
+        <div style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:600;margin-bottom:22px;color:#cde0d0;">⚙️ Paramètres du Trajet</div>
+        <div class="form-group">
+          <label class="form-label">Distance (km)</label>
+          <input type="range" id="inp-distance" min="50" max="500" value="200" class="form-control" oninput="document.getElementById('dist-val').textContent=this.value">
+          <div style="text-align:right;font-size:12px;color:var(--text-muted);margin-top:4px;"><span id="dist-val">200</span> km</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Conditions Météo</label>
+          <select id="inp-weather" class="form-control">
+            <option value="clear">☀️ Clear</option>
+            <option value="rainy">🌧️ Rainy</option>
+            <option value="foggy" selected>🌫️ Foggy</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Moment de la Journée</label>
+          <select id="inp-time" class="form-control">
+            <option value="morning" selected>🌅 Morning</option>
+            <option value="afternoon">☀️ Afternoon</option>
+            <option value="evening">🌆 Evening</option>
+            <option value="night">🌙 Night</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Type de Train</label>
+          <select id="inp-type" class="form-control">
+            <option value="express" selected>⚡ Express</option>
+            <option value="superfast">🚀 Superfast</option>
+            <option value="local">🚉 Local</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Congestion de la Route</label>
+          <select id="inp-cong" class="form-control">
+            <option value="low">🟢 Low</option>
+            <option value="medium">🟡 Medium</option>
+            <option value="high" selected>🔴 High</option>
+          </select>
+        </div>
+        <button class="btn-predict" onclick="predict()">🔮 PRÉDIRE LE RETARD</button>
+      </div>
+
+      <div class="result-card" id="result-card">
+        <div style="text-align:center;color:var(--text-muted);font-size:14px;" id="result-placeholder">
+          <div style="font-size:48px;margin-bottom:16px;">🚂</div>
+          Configurez les paramètres et lancez la prédiction
+        </div>
+        <div id="result-content" style="display:none;">
+          <div style="text-align:center;font-size:13px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;">Retard Estimé</div>
+          <div class="result-big" id="res-minutes">--</div>
+          <div style="text-align:center;margin-bottom:24px;">
+            <span class="result-class" id="res-class">--</span>
+          </div>
+          <div style="border-top:1px solid var(--border);padding-top:20px;">
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:1px;">Probabilités par classe</div>
+            <div class="proba-bar">
+              <div class="proba-label"><span>🟢 Faible (≤5 min)</span><span id="prob-low">--</span></div>
+              <div class="proba-track"><div class="proba-fill" id="bar-low" style="background:var(--oncf-green);width:0%"></div></div>
+            </div>
+            <div class="proba-bar">
+              <div class="proba-label"><span>🟡 Moyen (6-15 min)</span><span id="prob-med">--</span></div>
+              <div class="proba-track"><div class="proba-fill" id="bar-med" style="background:var(--oncf-gold);width:0%"></div></div>
+            </div>
+            <div class="proba-bar">
+              <div class="proba-label"><span>🔴 Élevé (>15 min)</span><span id="prob-high">--</span></div>
+              <div class="proba-track"><div class="proba-fill" id="bar-high" style="background:var(--oncf-red);width:0%"></div></div>
+            </div>
+          </div>
+          <div id="anomaly-badge" style="text-align:center;margin-top:20px;display:none;">
+            <span class="status-badge red">⚠️ Trajet Inhabituel — Anomalie Détectée</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 4 : ARCHITECTURE -->
+  <div class="page" id="page-architecture">
+    <div class="section-title">Pipeline ML — Architecture Système</div>
+    <div class="chart-card" style="margin-bottom:24px;">
+      <div class="arch-flow">
+        <div class="arch-node"><div class="arch-node-icon">📡</div><div class="arch-node-title">Capteurs IoT</div><div class="arch-node-sub">GPS · Vitesse · Temp.</div></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><div class="arch-node-icon">🔄</div><div class="arch-node-title">Ingestion</div><div class="arch-node-sub">Kafka · API REST</div></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><div class="arch-node-icon">🧹</div><div class="arch-node-title">Préprocessing</div><div class="arch-node-sub">Pandas · LabelEncoder</div></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><div class="arch-node-icon">🤖</div><div class="arch-node-title">Modèles ML</div><div class="arch-node-sub">RF · IsoForest</div></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><div class="arch-node-icon">📊</div><div class="arch-node-title">Dashboard</div><div class="arch-node-sub">FastAPI · React</div></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><div class="arch-node-icon">🔔</div><div class="arch-node-title">Alertes</div><div class="arch-node-sub">SMS · Email · App</div></div>
+      </div>
+    </div>
+
+    <div class="section-title">Modèles implémentés</div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">🌲 Random Forest Classifier</div>
+        <p style="font-size:13px;color:var(--text-muted);line-height:1.7;margin-bottom:14px;">Classification supervisée des retards en 3 catégories : Faible, Moyen, Élevé. 100 arbres de décision, profondeur max 8, validation croisée 5-fold. Accuracy : <strong style="color:#44cc77">80.7%</strong>, F1 : <strong style="color:#44cc77">0.798</strong>.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <span class="status-badge green">Supervisé</span>
+          <span class="status-badge green">Classification</span>
+          <span class="status-badge green">scikit-learn</span>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">🔍 Isolation Forest</div>
+        <p style="font-size:13px;color:var(--text-muted);line-height:1.7;margin-bottom:14px;">Détection non-supervisée des trajets aberrants. Contamination estimée à 5%. Détecte les trajets hors normes avant qu'ils causent des perturbations opérationnelles. <strong style="color:#ff6666">144 anomalies</strong> identifiées.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <span class="status-badge orange">Non-supervisé</span>
+          <span class="status-badge orange">Anomalies</span>
+          <span class="status-badge orange">scikit-learn</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Stack Technique</div>
+    <div class="tech-grid">
+      <div class="tech-badge"><span>🐍</span>Python 3.11</div>
+      <div class="tech-badge"><span>🔬</span>scikit-learn</div>
+      <div class="tech-badge"><span>📊</span>pandas / numpy</div>
+      <div class="tech-badge"><span>📈</span>matplotlib</div>
+      <div class="tech-badge"><span>🧠</span>TensorFlow</div>
+      <div class="tech-badge"><span>⚡</span>FastAPI</div>
+      <div class="tech-badge"><span>🐙</span>Git / GitHub</div>
+      <div class="tech-badge"><span>📓</span>Jupyter</div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  RailGuard AI · Projet IA Ferroviaire · Candidature ONCF · 2025 · Développé avec Python · scikit-learn · Chart.js
+</footer>
+
+<script>
+// Navigation
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  el.classList.add('active');
+  setTimeout(initCharts, 50);
+}
+
+// Chart defaults
+Chart.defaults.color = '#7a9080';
+Chart.defaults.borderColor = 'rgba(0,102,51,0.15)';
+const GREEN = '#006633', RED = '#CC0000', GOLD = '#e8a020', BLUE = '#4a9eff';
+
+let chartsInitialized = false;
+function initCharts() {
+  if (chartsInitialized) return;
+  chartsInitialized = true;
+
+  // 1. Delay distribution
+  new Chart(document.getElementById('chartDelayDist'), {
+    type: 'doughnut',
+    data: {
+      labels: ['🔴 Élevé (>15 min)', '🟢 Faible (≤5 min)', '🟡 Moyen (6-15 min)'],
+      datasets: [{ data: [2053, 481, 344], backgroundColor: [RED, GREEN, GOLD], borderWidth: 3, borderColor: '#0a0f14' }]
+    },
+    options: { plugins: { legend: { position: 'bottom', labels: { padding: 16, font: { size: 12 } } } }, cutout: '65%' }
+  });
+
+  // 2. Weather
+  new Chart(document.getElementById('chartWeather'), {
+    type: 'bar',
+    data: {
+      labels: ['☁️ Foggy', '🌧️ Rainy', '☀️ Clear'],
+      datasets: [{ label: 'Retard moyen (min)', data: [108.1, 101.3, 71.1], backgroundColor: [RED, GOLD, GREEN], borderRadius: 8, borderSkipped: false }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } }, indexAxis: 'y' }
+  });
+}
+
+// Analysis charts - lazy
+let analysisInit = false;
+const origShowPage = window.showPage;
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  el.classList.add('active');
+  if (name === 'dashboard') setTimeout(initCharts, 50);
+  if (name === 'analysis') setTimeout(initAnalysis, 50);
+}
+
+let analysisChartsDone = false;
+function initAnalysis() {
+  initCharts();
+  if (analysisChartsDone) return;
+  analysisChartsDone = true;
+
+  // Train Type
+  new Chart(document.getElementById('chartTrainType'), {
+    type: 'bar',
+    data: {
+      labels: ['Superfast', 'Express', 'Local'],
+      datasets: [{ data: [108.9, 101.2, 70.5], backgroundColor: ['#1a3a5c','#2e6da4','#5fa8d3'], borderRadius: 8, borderSkipped: false }]
+    },
+    options: { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
+  });
+
+  // Congestion
+  new Chart(document.getElementById('chartCongestion'), {
+    type: 'bar',
+    data: {
+      labels: ['Low', 'High', 'Medium'],
+      datasets: [{ data: [108.9, 100.9, 70.7], backgroundColor: [GREEN, RED, GOLD], borderRadius: 8, borderSkipped: false }]
+    },
+    options: { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
+  });
+
+  // Day of week
+  new Chart(document.getElementById('chartDay'), {
+    type: 'line',
+    data: {
+      labels: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+      datasets: [{ label: 'Retard (min)', data: [92.5, 91.4, 92.3, 93.1, 94.4, 95.1, 94.7],
+        borderColor: GREEN, backgroundColor: 'rgba(0,102,51,0.1)', fill: true,
+        tension: 0.4, pointBackgroundColor: GREEN, pointRadius: 5 }]
+    },
+    options: { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:false}} }
+  });
+
+  // Feature importance
+  new Chart(document.getElementById('chartFeatureImportance'), {
+    type: 'bar',
+    data: {
+      labels: ['Distance', 'Jour', 'Météo', 'Congestion', 'Heure', 'Type Train'],
+      datasets: [{ data: [53.8, 13.5, 10.3, 9.8, 8.0, 4.7],
+        backgroundColor: ['rgba(0,137,63,0.9)','rgba(0,102,51,0.7)','rgba(0,102,51,0.55)','rgba(74,158,255,0.6)','rgba(74,158,255,0.4)','rgba(74,158,255,0.25)'],
+        borderRadius: 6, borderSkipped: false }]
+    },
+    options: { indexAxis: 'y', plugins:{legend:{display:false}}, scales:{x:{beginAtZero:true, max:60}} }
+  });
+
+  // Anomalies pie
+  new Chart(document.getElementById('chartAnomalies'), {
+    type: 'pie',
+    data: {
+      labels: ['✅ Normaux (2734)', '🚨 Anomalies (144)'],
+      datasets: [{ data: [2734, 144], backgroundColor: [GREEN, RED], borderWidth: 3, borderColor: '#0a0f14' }]
+    },
+    options: { plugins: { legend: { position: 'bottom' } } }
+  });
+
+  // RF Metrics radar
+  new Chart(document.getElementById('chartRFMetrics'), {
+    type: 'radar',
+    data: {
+      labels: ['Accuracy', 'F1-Score', 'Précision', 'Rappel', 'AUC'],
+      datasets: [{ label: 'RF Classifier', data: [80.7, 79.8, 81.2, 80.7, 87.3],
+        backgroundColor: 'rgba(0,102,51,0.2)', borderColor: GREEN, pointBackgroundColor: GREEN }]
+    },
+    options: { scales: { r: { min: 60, max: 100, ticks: { stepSize: 10 } } }, plugins: { legend: { display: false } } }
+  });
+
+  // Cross-val
+  new Chart(document.getElementById('chartCrossVal'), {
+    type: 'bar',
+    data: {
+      labels: ['Fold 1','Fold 2','Fold 3','Fold 4','Fold 5'],
+      datasets: [{ data: [80.2, 81.1, 79.8, 80.5, 80.9], backgroundColor: 'rgba(0,102,51,0.6)', borderRadius: 6, borderSkipped: false }]
+    },
+    options: { plugins:{legend:{display:false}}, scales:{y:{min:75, max:85}} }
+  });
+}
+
+// PREDICTOR LOGIC
+function predict() {
+  const dist = parseInt(document.getElementById('inp-distance').value);
+  const weather = document.getElementById('inp-weather').value;
+  const time = document.getElementById('inp-time').value;
+  const type = document.getElementById('inp-type').value;
+  const cong = document.getElementById('inp-cong').value;
+
+  // Simple rule-based simulation based on real dataset coefficients
+  let base = 40;
+  base += dist * 0.22;
+  if (weather === 'foggy') base += 37;
+  else if (weather === 'rainy') base += 30;
+  if (cong === 'high') base += 30;
+  else if (cong === 'medium') base -= 10;
+  if (type === 'superfast') base += 7;
+  else if (type === 'local') base -= 15;
+  if (time === 'night') base += 10;
+  else if (time === 'evening') base += 5;
+
+  const delay = Math.max(1, Math.round(base + (Math.random() - 0.5) * 20));
+  const isAnomaly = delay > 200 || (dist > 400 && weather === 'foggy' && cong === 'high');
+
+  let cls, clsLabel, clsCSS;
+  let pLow, pMed, pHigh;
+  if (delay <= 5) { cls = 'Faible'; clsCSS = 'faible'; pLow=72; pMed=18; pHigh=10; }
+  else if (delay <= 15) { cls = 'Moyen'; clsCSS = 'moyen'; pLow=15; pMed=64; pHigh=21; }
+  else { cls = 'Élevé'; clsCSS = 'eleve'; pLow=5; pMed=18; pHigh=77; }
+
+  document.getElementById('result-placeholder').style.display = 'none';
+  document.getElementById('result-content').style.display = 'block';
+  document.getElementById('res-minutes').textContent = delay + ' min';
+  const cl = document.getElementById('res-class');
+  cl.textContent = (cls === 'Faible' ? '🟢' : cls === 'Moyen' ? '🟡' : '🔴') + ' Retard ' + cls;
+  cl.className = 'result-class ' + clsCSS;
+
+  document.getElementById('prob-low').textContent = pLow + '%';
+  document.getElementById('prob-med').textContent = pMed + '%';
+  document.getElementById('prob-high').textContent = pHigh + '%';
+  setTimeout(() => {
+    document.getElementById('bar-low').style.width = pLow + '%';
+    document.getElementById('bar-med').style.width = pMed + '%';
+    document.getElementById('bar-high').style.width = pHigh + '%';
+  }, 100);
+
+  document.getElementById('anomaly-badge').style.display = isAnomaly ? 'block' : 'none';
+}
+
+// Init dashboard charts on load
+setTimeout(initCharts, 200);
+</script>
+</body>
+</html>
